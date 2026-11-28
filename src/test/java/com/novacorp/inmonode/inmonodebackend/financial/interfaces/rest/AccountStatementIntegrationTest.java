@@ -1,6 +1,8 @@
 package com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest;
 
 import com.jayway.jsonpath.JsonPath;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import com.novacorp.inmonode.inmonodebackend.S3TestcontainersConfiguration;
 import com.novacorp.inmonode.inmonodebackend.TestcontainersConfiguration;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.AccountStatement;
@@ -84,6 +86,9 @@ class AccountStatementIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BuyerProfileRepository buyerProfileRepository;
 
     @Autowired
     private TokenService tokenService;
@@ -479,6 +484,7 @@ class AccountStatementIntegrationTest {
 
     /** Separates the lot with the quotation; returns the transaction id. */
     private UUID separate(long buyer, Lot lot, String quotation) throws Exception {
+        BuyerProfiles.registerFor(buyerProfileRepository, buyer);
         var separation = mockMvc.perform(post("/api/v1/lots/{lotId}/separation-requests", lot.getId())
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.BUYER, buyer))
                         .contentType(MediaType.APPLICATION_JSON)
