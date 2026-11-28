@@ -1,6 +1,7 @@
 package com.novacorp.inmonode.inmonodebackend.financial.application.internal.commandservices;
 
 import com.novacorp.inmonode.inmonodebackend.financial.application.internal.documents.PreliminaryContractComposer;
+import com.novacorp.inmonode.inmonodebackend.financial.application.internal.outboundservices.acl.ExternalBuyerProfileService;
 import com.novacorp.inmonode.inmonodebackend.financial.application.internal.outboundservices.acl.ExternalIamService;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.AccountStatement;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.DocumentRequest;
@@ -28,6 +29,7 @@ public class ContractDocumentCommandServiceImpl implements ContractDocumentComma
     private final LotRepository lotRepository;
     private final ProjectRepository projectRepository;
     private final ExternalIamService externalIamService;
+    private final ExternalBuyerProfileService externalBuyerProfileService;
     private final DocumentRequestCommandService documents;
     private final Clock clock;
 
@@ -35,12 +37,14 @@ public class ContractDocumentCommandServiceImpl implements ContractDocumentComma
                                               ContractRepository contractRepository, LotRepository lotRepository,
                                               ProjectRepository projectRepository,
                                               ExternalIamService externalIamService,
+                                              ExternalBuyerProfileService externalBuyerProfileService,
                                               DocumentRequestCommandService documents, Clock clock) {
         this.reservationRepository = reservationRepository;
         this.contractRepository = contractRepository;
         this.lotRepository = lotRepository;
         this.projectRepository = projectRepository;
         this.externalIamService = externalIamService;
+        this.externalBuyerProfileService = externalBuyerProfileService;
         this.documents = documents;
         this.clock = clock;
     }
@@ -57,8 +61,11 @@ public class ContractDocumentCommandServiceImpl implements ContractDocumentComma
                 .map(reservation -> {
                     var lot = lotRepository.findById(reservation.getLotId()).orElseThrow();
                     var project = projectRepository.findById(lot.getProjectId()).orElseThrow();
-                    var buyerEmail = externalIamService.emailOf(reservation.getRequesterId()).orElse(null);
-                    var content = PreliminaryContractComposer.compose(reservation, lot, project, buyerEmail,
+                    var buyerId = reservation.getRequesterId();
+                    // The contract names the buyer by the document and name they registered (US-19, Scenario 3).
+                    var content = PreliminaryContractComposer.compose(reservation, lot, project,
+                            externalBuyerProfileService.identificationOf(buyerId).orElse(null),
+                            externalIamService.emailOf(buyerId).orElse(null),
                             LocalDate.ofInstant(clock.instant(), AccountStatement.SALES_ZONE));
                     return documents.request(DocumentKind.CONTRACT, command.transactionId().toString(), requesterId,
                             content);

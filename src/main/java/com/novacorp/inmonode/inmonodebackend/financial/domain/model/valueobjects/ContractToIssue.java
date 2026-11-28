@@ -13,8 +13,11 @@ import java.util.Objects;
  *
  * @param buyerEmail the account of the buyer, who will read and sign the contract; {@code null} when it no longer
  *                   exists
+ * @param buyer      the document and name the buyer registered before separating (US-19, Scenario 3), which the
+ *                   contract names them by; {@code null} when they never registered them
  */
-public record ContractToIssue(Reservation reservation, Lot lot, Project project, @Nullable String buyerEmail) {
+public record ContractToIssue(Reservation reservation, Lot lot, Project project, @Nullable String buyerEmail,
+                              @Nullable BuyerIdentification buyer) {
     public ContractToIssue {
         Objects.requireNonNull(reservation, "reservation");
         Objects.requireNonNull(lot, "lot");

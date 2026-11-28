@@ -388,7 +388,8 @@ class AccountStatementIntegrationTest {
                         "attachment; filename=\"no-debt-certificate-%d.pdf\"".formatted(statementId))));
         for (var expected : List.of("Certificado de No Adeudo",
                 "Certificado N.° NA-%06d".formatted(statementId),
-                "Comprador: usuario N.° " + buyer,
+                // Named by the data the buyer registered before separating (US-19, Scenario 3).
+                "Comprador: Comprador de Prueba, con DNI N.° 45678912 (usuario N.° %d)".formatted(buyer),
                 "Co-titular: Ana Pérez Quispe (DNI 45678912)",
                 "Proyecto: Estados de cuenta | Lote: E-01",
                 "Cuota inicial: 9000.00 PEN",

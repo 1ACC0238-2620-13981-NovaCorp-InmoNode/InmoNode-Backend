@@ -25,6 +25,8 @@ import com.novacorp.inmonode.inmonodebackend.iam.application.internal.outboundse
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.aggregates.User;
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.valueobjects.Role;
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.valueobjects.UserStatus;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -68,9 +70,14 @@ class VerificationIntegrationTest {
     private static final long REVIEWER = 77L;
     private static final long AGENT = 7L;
     private static final long BUYER = 41L;
+    /** A buyer of this class alone who registered their data before separating (US-19, Scenario 3). */
+    private static final long BUYER_WITH_DATA = 19_470L;
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BuyerProfileRepository buyerProfileRepository;
 
     @Autowired
     private TokenService tokenService;
@@ -201,7 +208,26 @@ class VerificationIntegrationTest {
         assertTrue(expiresAt.isAfter(before.plus(Duration.ofMinutes(9))), "valid for 10 minutes");
         assertTrue(expiresAt.isBefore(before.plus(Duration.ofMinutes(11))), "valid for 10 minutes");
         assertEquals(false, entry(queue, webEvidence, "identityDocumentPending"), "the web portal does not ask for it");
-        assertNull(entry(queue, webEvidence, "identityDocumentUrl"));
+        assertNull(entry(queue, webEvidence, "identityDocumentUrl"), "a buyer who never registered their data");
+        assertNull(entry(queue, webEvidence, "buyer"));
+        assertNull(entry(queue, attachedEvidence, "buyer"), "the field data live with the prospect");
+    }
+
+    @Test
+    void theQueueShowsThePhotoAndTheDataTheWebBuyerRegisteredBeforeSeparating() throws Exception {
+        BuyerProfiles.registerFor(buyerProfileRepository, BUYER_WITH_DATA);
+        var photoKey = buyerProfileRepository.findByBuyerId(BUYER_WITH_DATA).orElseThrow().identityDocumentKey();
+        var evidence = sendVoucher(webReservation(lot("W-04"), BUYER_WITH_DATA), "9000");
+        var before = Instant.now();
+
+        var queue = queue();
+
+        assertEquals(false, entry(queue, evidence, "identityDocumentPending"));
+        assertTrue(((String) entry(queue, evidence, "identityDocumentUrl")).contains(photoKey));
+        var expiresAt = Instant.parse((String) entry(queue, evidence, "identityDocumentUrlExpiresAt"));
+        assertTrue(expiresAt.isAfter(before.plus(Duration.ofMinutes(9))), "valid for 10 minutes");
+        assertEquals(Map.of("documentType", "DNI", "documentNumber", "45678912", "fullName", "Comprador de Prueba",
+                "phone", "987654321"), entry(queue, evidence, "buyer"));
     }
 
     @Test
@@ -418,8 +444,12 @@ class VerificationIntegrationTest {
 
     /** A web separation of 9 000 down that blocked the lot, as the quoting context leaves it. */
     private UUID webReservation(Lot lot) {
+        return webReservation(lot, BUYER);
+    }
+
+    private UUID webReservation(Lot lot, long buyer) {
         var transactionId = UUID.randomUUID();
-        var block = lotAvailabilityFacade.blockLot(transactionId, lot.getId(), BUYER, new BigDecimal("9000"), "PEN",
+        var block = lotAvailabilityFacade.blockLot(transactionId, lot.getId(), buyer, new BigDecimal("9000"), "PEN",
                 12, new BigDecimal("12"), Instant.now());
         assertEquals("BLOCKED", block.result());
         return transactionId;
