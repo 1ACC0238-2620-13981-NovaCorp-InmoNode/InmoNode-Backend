@@ -1,11 +1,14 @@
 package com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest.transform;
 
+import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.BuyerIdentification;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.PendingVerification;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.VerificationOutcome;
+import com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest.resources.BuyerIdentificationResource;
 import com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest.resources.PendingVerificationPageResource;
 import com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest.resources.PendingVerificationResource;
 import com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest.resources.VerificationDecisionResource;
 import com.novacorp.inmonode.inmonodebackend.shared.domain.model.valueobjects.PageResult;
+import org.jspecify.annotations.Nullable;
 
 public final class VerificationResourceAssembler {
 
@@ -33,7 +36,12 @@ public final class VerificationResourceAssembler {
                 voucherFile == null ? null : voucherFile.url().toString(),
                 voucherFile == null ? null : voucherFile.expiresAt(), reservation.isIdentityDocumentPending(),
                 identityDocument == null ? null : identityDocument.url().toString(),
-                identityDocument == null ? null : identityDocument.expiresAt());
+                identityDocument == null ? null : identityDocument.expiresAt(), toResource(pending.buyer()));
+    }
+
+    public static @Nullable BuyerIdentificationResource toResource(@Nullable BuyerIdentification buyer) {
+        return buyer == null ? null : new BuyerIdentificationResource(buyer.documentType(), buyer.documentNumber(),
+                buyer.fullName(), buyer.phone());
     }
 
     public static VerificationDecisionResource toResourceFromOutcome(VerificationOutcome outcome) {

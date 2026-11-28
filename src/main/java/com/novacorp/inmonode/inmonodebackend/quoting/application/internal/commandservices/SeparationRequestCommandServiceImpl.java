@@ -5,6 +5,7 @@ import com.novacorp.inmonode.inmonodebackend.quoting.application.internal.outbou
 import com.novacorp.inmonode.inmonodebackend.quoting.domain.model.aggregates.Quotation;
 import com.novacorp.inmonode.inmonodebackend.quoting.domain.model.aggregates.SeparationRequest;
 import com.novacorp.inmonode.inmonodebackend.quoting.domain.model.commands.RequestLotSeparationCommand;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.QuotationRepository;
 import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.SeparationRequestRepository;
 import com.novacorp.inmonode.inmonodebackend.quoting.domain.services.SeparationRequestCommandService;
@@ -24,8 +25,12 @@ import java.util.UUID;
 @Service
 public class SeparationRequestCommandServiceImpl implements SeparationRequestCommandService {
 
+    /** The buyer has not registered their data yet (US-19, Scenario 3); answered as 422. */
+    public static final String BUYER_PROFILE_REQUIRED = "BUYER_PROFILE_REQUIRED";
+
     private final SeparationRequestRepository separationRequestRepository;
     private final QuotationRepository quotationRepository;
+    private final BuyerProfileRepository buyerProfileRepository;
     private final ExternalLotAvailabilityService externalLotAvailabilityService;
     private final ExternalIamService externalIamService;
     private final ApplicationEventPublisher eventPublisher;
@@ -33,11 +38,13 @@ public class SeparationRequestCommandServiceImpl implements SeparationRequestCom
 
     public SeparationRequestCommandServiceImpl(SeparationRequestRepository separationRequestRepository,
                                                QuotationRepository quotationRepository,
+                                               BuyerProfileRepository buyerProfileRepository,
                                                ExternalLotAvailabilityService externalLotAvailabilityService,
                                                ExternalIamService externalIamService,
                                                ApplicationEventPublisher eventPublisher, Clock clock) {
         this.separationRequestRepository = separationRequestRepository;
         this.quotationRepository = quotationRepository;
+        this.buyerProfileRepository = buyerProfileRepository;
         this.externalLotAvailabilityService = externalLotAvailabilityService;
         this.externalIamService = externalIamService;
         this.eventPublisher = eventPublisher;
@@ -73,6 +80,12 @@ public class SeparationRequestCommandServiceImpl implements SeparationRequestCom
                 .filter(request -> request.isActive(now));
         if (active.isPresent()) {
             return Result.success(active.get());
+        }
+        // US-19, Scenario 3: the buyer's data and the photo of their document come before the lot is held.
+        if (buyerProfileRepository.findByBuyerId(buyerId).isEmpty()) {
+            return Result.failure(new ApplicationError(BUYER_PROFILE_REQUIRED, "The buyer profile is required",
+                    "register your document, full name, phone and identity document photo with PUT "
+                            + "/api/v1/buyer-profile before separating a lot"));
         }
         return block(quotation, now);
     }

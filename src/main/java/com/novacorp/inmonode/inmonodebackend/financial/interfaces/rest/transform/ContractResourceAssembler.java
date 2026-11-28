@@ -37,7 +37,8 @@ public final class ContractResourceAssembler {
                 reservation.getInitialAmount().amount(), reservation.getInitialAmount().currency(),
                 reservation.getVerifiedAt(),
                 coOwner == null ? null
-                        : new CoOwnerResource(coOwner.fullName(), coOwner.documentType(), coOwner.documentNumber()));
+                        : new CoOwnerResource(coOwner.fullName(), coOwner.documentType(), coOwner.documentNumber()),
+                VerificationResourceAssembler.toResource(toIssue.buyer()));
     }
 
     public static ContractResource toResourceFromContract(Contract contract) {

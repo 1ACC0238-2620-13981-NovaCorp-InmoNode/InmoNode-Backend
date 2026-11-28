@@ -126,7 +126,7 @@ public final class ErrorResponseAssembler {
             case "INVALID_CREDENTIALS", "INVALID_REFRESH_TOKEN", "UNAUTHORIZED" -> HttpStatus.UNAUTHORIZED;
             case "ACCOUNT_INACTIVE", "FORBIDDEN" -> HttpStatus.FORBIDDEN;
             case "ACCOUNT_LOCKED" -> HttpStatus.LOCKED;
-            case "BUSINESS_RULE_VIOLATION" -> HttpStatusCode.valueOf(422);
+            case "BUSINESS_RULE_VIOLATION", "BUYER_PROFILE_REQUIRED" -> HttpStatusCode.valueOf(422);
             case String s when  s.endsWith("_CONFLICT") -> HttpStatus.CONFLICT;
             case "UNEXPECTED_ERROR" -> HttpStatus.INTERNAL_SERVER_ERROR;
             default -> HttpStatus.INTERNAL_SERVER_ERROR;

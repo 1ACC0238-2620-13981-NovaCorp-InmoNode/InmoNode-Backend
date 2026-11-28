@@ -20,10 +20,12 @@ class NoDebtCertificateTest {
     private static final UUID TRANSACTION = UUID.fromString("e422adfe-e39a-4cb7-a8a5-cadef492cea9");
     private static final UUID DOCUMENT = UUID.fromString("0b6a2f3c-9e10-4c55-9a43-7d0e4a521c1b");
     private static final CoOwner CO_OWNER = new CoOwner("Ana Pérez Quispe", "DNI", "45678912");
+    private static final BuyerIdentification BUYER = new BuyerIdentification("DNI", "45678912", "Ana Quispe",
+            "987654321", "buyer-profiles/41/photo.jpg");
 
     @Test
     void itAttestsTheDownPaymentTheInstallmentsAndTheLateFeesPaid() {
-        var certificate = NoDebtCertificate.issue(paidOff(123L), "Estados de cuenta", "E-01", "buyer@mail.com",
+        var certificate = NoDebtCertificate.issue(paidOff(123L), "Estados de cuenta", "E-01", "buyer@mail.com", BUYER,
                 CO_OWNER, NOW);
 
         assertEquals("NA-000123", certificate.number());
@@ -31,6 +33,7 @@ class NoDebtCertificateTest {
         assertEquals(10L, certificate.contractId());
         assertEquals(41L, certificate.buyerId());
         assertEquals("buyer@mail.com", certificate.buyerEmail());
+        assertEquals(BUYER, certificate.buyer());
         assertEquals(CO_OWNER, certificate.coOwner());
         assertEquals("Estados de cuenta", certificate.projectName());
         assertEquals("E-01", certificate.lotCode());
@@ -47,10 +50,12 @@ class NoDebtCertificateTest {
 
     @Test
     void everyDownloadOfAStatementHasTheSameVerificationCode() {
-        var first = NoDebtCertificate.issue(paidOff(123L), "Estados de cuenta", "E-01", "buyer@mail.com", null, NOW);
-        var later = NoDebtCertificate.issue(paidOff(123L), "Estados de cuenta", "E-01", null, CO_OWNER,
+        var first = NoDebtCertificate.issue(paidOff(123L), "Estados de cuenta", "E-01", "buyer@mail.com", null,
+                null, NOW);
+        var later = NoDebtCertificate.issue(paidOff(123L), "Estados de cuenta", "E-01", null, null, CO_OWNER,
                 NOW.plusSeconds(86_400 * 90));
-        var another = NoDebtCertificate.issue(paidOff(124L), "Estados de cuenta", "E-01", "buyer@mail.com", null, NOW);
+        var another = NoDebtCertificate.issue(paidOff(124L), "Estados de cuenta", "E-01", "buyer@mail.com", null,
+                null, NOW);
 
         assertTrue(first.verificationCode().matches("[0-9A-F]{4}(-[0-9A-F]{4}){3}"), first.verificationCode());
         assertEquals(first.verificationCode(), later.verificationCode());
@@ -63,7 +68,7 @@ class NoDebtCertificateTest {
         var statement = restore(123L, AccountStatement.open(contract(), reservation(), NOW));
 
         assertThrows(IllegalStateException.class,
-                () -> NoDebtCertificate.issue(statement, "Estados de cuenta", "E-01", null, null, NOW));
+                () -> NoDebtCertificate.issue(statement, "Estados de cuenta", "E-01", null, null, null, NOW));
     }
 
     /** 9 000 down and 12 installments, the first one paid late with its 1.5 % fee and the last one paid off. */

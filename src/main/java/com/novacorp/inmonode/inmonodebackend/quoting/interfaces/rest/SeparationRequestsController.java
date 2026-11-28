@@ -36,8 +36,9 @@ public class SeparationRequestsController {
                     + "transactionId as reservationId. A buyer who already holds the lot gets the same request back. "
                     + "Answers 409 LOT_CONFLICT when another operation took the lot first (choose another lot), "
                     + "404 QUOTATION_NOT_FOUND when the quotation is not the buyer's or not of this lot, 404 "
-                    + "LOT_NOT_FOUND when the lot is gone, and 422 BUSINESS_RULE_VIOLATION when the quotation "
-                    + "expired (simulate again).")
+                    + "LOT_NOT_FOUND when the lot is gone, 422 BUYER_PROFILE_REQUIRED when the buyer has not "
+                    + "registered their data yet (PUT /api/v1/buyer-profile; the lot is not blocked), and 422 "
+                    + "BUSINESS_RULE_VIOLATION when the quotation expired (simulate again).")
     public ResponseEntity<?> requestSeparation(@PathVariable Long lotId,
                                                @Valid @RequestBody RequestSeparationResource resource) {
         var result = separationRequestCommandService.handle(

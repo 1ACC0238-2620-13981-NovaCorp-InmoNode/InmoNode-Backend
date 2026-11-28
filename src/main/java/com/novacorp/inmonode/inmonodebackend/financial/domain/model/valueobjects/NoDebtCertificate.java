@@ -18,16 +18,18 @@ import java.util.Objects;
  * Amounts are in {@code currency}.
  *
  * @param buyerEmail       how IAM identifies the buyer; null when it no longer knows them
+ * @param buyer            the document and name the buyer registered before separating (US-19, Scenario 3); null
+ *                         when they never registered them
  * @param coOwner          the co-owner of the contract (US-28), if any
  * @param installmentsPaid every scheduled installment, without late fees
  * @param totalPaid        the down payment, every installment and the late fees paid
  * @param paidOffAt        the latest installment payment
  */
 public record NoDebtCertificate(Long accountStatementId, Long contractId, Long buyerId, @Nullable String buyerEmail,
-                                @Nullable CoOwner coOwner, String projectName, String lotCode, String currency,
-                                BigDecimal lotPrice, BigDecimal initialPayment, int installmentCount,
-                                BigDecimal installmentsPaid, BigDecimal lateFeesPaid, BigDecimal totalPaid,
-                                Instant paidOffAt, Instant issuedAt) {
+                                @Nullable BuyerIdentification buyer, @Nullable CoOwner coOwner, String projectName,
+                                String lotCode, String currency, BigDecimal lotPrice, BigDecimal initialPayment,
+                                int installmentCount, BigDecimal installmentsPaid, BigDecimal lateFeesPaid,
+                                BigDecimal totalPaid, Instant paidOffAt, Instant issuedAt) {
 
     /**
      * Scenario 1: the certificate of a statement that owes nothing, late fees included.
@@ -35,13 +37,14 @@ public record NoDebtCertificate(Long accountStatementId, Long contractId, Long b
      * @throws IllegalStateException when anything is still owed (Scenario 2 is answered before, with the balance)
      */
     public static NoDebtCertificate issue(AccountStatement statement, String projectName, String lotCode,
-                                          @Nullable String buyerEmail, @Nullable CoOwner coOwner, Instant issuedAt) {
+                                          @Nullable String buyerEmail, @Nullable BuyerIdentification buyer,
+                                          @Nullable CoOwner coOwner, Instant issuedAt) {
         var paidOffAt = statement.paidOffAt().orElseThrow(() -> new IllegalStateException(
                 "the account statement still owes %s %s".formatted(statement.balance(), statement.getCurrency())));
         var id = Objects.requireNonNull(statement.getId(), "the certificate needs a saved account statement");
         var installmentsPaid = statement.paidAmount();
         var lateFeesPaid = statement.paidLateFees();
-        return new NoDebtCertificate(id, statement.getContractId(), statement.getBuyerId(), buyerEmail, coOwner,
+        return new NoDebtCertificate(id, statement.getContractId(), statement.getBuyerId(), buyerEmail, buyer, coOwner,
                 projectName, lotCode, statement.getCurrency(), statement.getLotPrice(), statement.getInitialPayment(),
                 statement.getInstallments().size(), installmentsPaid, lateFeesPaid,
                 statement.getInitialPayment().add(installmentsPaid).add(lateFeesPaid), paidOffAt, issuedAt);

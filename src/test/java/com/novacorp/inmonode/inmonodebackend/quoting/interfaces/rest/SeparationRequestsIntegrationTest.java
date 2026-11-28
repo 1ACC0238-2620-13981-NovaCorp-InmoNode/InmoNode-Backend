@@ -1,6 +1,8 @@
 package com.novacorp.inmonode.inmonodebackend.quoting.interfaces.rest;
 
 import com.jayway.jsonpath.JsonPath;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import com.novacorp.inmonode.inmonodebackend.TestcontainersConfiguration;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Lot;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Project;
@@ -67,6 +69,9 @@ class SeparationRequestsIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BuyerProfileRepository buyerProfileRepository;
 
     @Autowired
     private TokenService tokenService;
@@ -268,6 +273,7 @@ class SeparationRequestsIntegrationTest {
     }
 
     private ResultActions separate(long buyer, Long lotId, Long quotation) throws Exception {
+        BuyerProfiles.registerFor(buyerProfileRepository, buyer);
         return mockMvc.perform(post("/api/v1/lots/{lotId}/separation-requests", lotId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(Role.BUYER, buyer))
                 .contentType(MediaType.APPLICATION_JSON)

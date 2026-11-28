@@ -1,6 +1,8 @@
 package com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest;
 
 import com.jayway.jsonpath.JsonPath;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import com.novacorp.inmonode.inmonodebackend.S3TestcontainersConfiguration;
 import com.novacorp.inmonode.inmonodebackend.TestcontainersConfiguration;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Lot;
@@ -64,6 +66,9 @@ class ContractReadingIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BuyerProfileRepository buyerProfileRepository;
 
     @Autowired
     private TokenService tokenService;
@@ -165,6 +170,7 @@ class ContractReadingIntegrationTest {
 
     /** Simulates 9 000 down in 12 months and separates the lot; returns the transaction id. */
     private UUID separate(long buyer, Lot lot) throws Exception {
+        BuyerProfiles.registerFor(buyerProfileRepository, buyer);
         var quotation = mockMvc.perform(post("/api/v1/lots/{lotId}/quotations", lot.getId())
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.BUYER, buyer))
                         .contentType(MediaType.APPLICATION_JSON)

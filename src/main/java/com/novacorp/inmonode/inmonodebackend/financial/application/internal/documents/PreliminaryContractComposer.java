@@ -3,6 +3,7 @@ package com.novacorp.inmonode.inmonodebackend.financial.application.internal.doc
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Lot;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Project;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Reservation;
+import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.BuyerIdentification;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.DocumentContent;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.Money;
 import com.novacorp.inmonode.inmonodebackend.shared.application.documents.DocumentFormats;
@@ -48,11 +49,14 @@ public final class PreliminaryContractComposer {
     }
 
     /**
+     * @param buyer      the document and name the buyer registered before separating (US-19, Scenario 3); {@code null}
+     *                   for a buyer who never registered them, who is named by their account
      * @param buyerEmail the buyer's portal account; {@code null} when IAM no longer knows it
      * @param today      the day the document is generated
      */
     public static DocumentContent compose(Reservation reservation, Lot lot, Project project,
-                                          @Nullable String buyerEmail, LocalDate today) {
+                                          @Nullable BuyerIdentification buyer, @Nullable String buyerEmail,
+                                          LocalDate today) {
         var price = lot.getPrice();
         var terms = reservation.getNegotiationTerms();
         var finalPrice = terms.discountAmount() == null ? price
@@ -62,13 +66,15 @@ public final class PreliminaryContractComposer {
         lines.add("Generado el " + DocumentFormats.date(today) + ".");
         lines.add("");
         lines.add("PARTES");
-        var buyer = buyerEmail == null ? "el comprador de esta separación" : "el titular de la cuenta " + buyerEmail
-                + " del portal de compradores";
+        var account = buyerEmail == null ? null : "titular de la cuenta " + buyerEmail + " del portal de compradores";
+        var party = buyer != null ? buyer.describe() + (account == null ? "" : ", " + account)
+                : account != null ? "el " + account
+                : "el comprador de esta separación";
         var coOwner = reservation.getCoOwner() == null ? "" : ", junto con " + reservation.getCoOwner().fullName()
                 + ", con " + reservation.getCoOwner().documentType() + " " + reservation.getCoOwner().documentNumber()
                 + ", como copropietario";
         lines.add("De una parte, la empresa desarrolladora del proyecto " + project.getName()
-                + ", en adelante LA EMPRESA. De la otra parte, " + buyer + coOwner + ", en adelante EL COMPRADOR.");
+                + ", en adelante LA EMPRESA. De la otra parte, " + party + coOwner + ", en adelante EL COMPRADOR.");
         lines.add("");
         lines.add("PRIMERA: OBJETO");
         var dimensions = lot.getDimensions();

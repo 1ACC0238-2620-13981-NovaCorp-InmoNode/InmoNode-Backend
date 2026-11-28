@@ -18,6 +18,8 @@ import com.novacorp.inmonode.inmonodebackend.iam.application.internal.outboundse
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.aggregates.User;
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.valueobjects.Role;
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.valueobjects.UserStatus;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
@@ -63,8 +65,13 @@ class ContractDocumentGenerationIntegrationTest {
     private static final long ISSUER = 77L;
     private static final long OTHER_ISSUER = 78L;
     private static final long BUYER = 41L;
+    /** A buyer of this class alone who registered their data before separating (US-19, Scenario 3). */
+    private static final long BUYER_WITH_DATA = 19_460L;
 
     private final HttpClient http = HttpClient.newHttpClient();
+
+    @Autowired
+    private BuyerProfileRepository buyerProfileRepository;
 
     @Autowired
     private MockMvc mockMvc;
@@ -86,7 +93,8 @@ class ContractDocumentGenerationIntegrationTest {
 
     @Test
     void theBackendWritesTheContractInTheBackgroundAndTheBackOfficeIssuesIt() throws Exception {
-        var transactionId = verifiedWebReservation(lot("G-01"));
+        BuyerProfiles.registerFor(buyerProfileRepository, BUYER_WITH_DATA);
+        var transactionId = verifiedWebReservation(lot("G-01"), BUYER_WITH_DATA);
 
         var answer = requestDocument(transactionId)
                 .andExpect(status().isAccepted())
@@ -107,9 +115,10 @@ class ContractDocumentGenerationIntegrationTest {
         assertTrue(text.contains("lote G-01"), text);
         assertTrue(text.contains("S/ 45,000.00"), text);
         assertTrue(text.contains("S/ 9,000.00"), text);
-        assertTrue(text.contains("buyer41@mail.com") || text.contains("comprador"), text);
         // US-56: the issued PDF carries the agreement to sign it electronically; wrapped lines are joined again.
         var flowing = text.replaceAll("\\s+", " ");
+        // US-19, Scenario 3: the buyer is named by the document and name they registered, not by their account.
+        assertTrue(flowing.contains("De la otra parte, Comprador de Prueba, con DNI N.° 45678912"), text);
         assertTrue(flowing.contains("SÉPTIMA: FIRMA ELECTRÓNICA"), text);
         assertTrue(flowing.contains("conforme a la Ley N.° 27269, Ley de Firmas y Certificados Digitales"), text);
         assertTrue(flowing.contains("LA EMPRESA conserva el contrato emitido y la hoja firmada."), text);
@@ -145,7 +154,7 @@ class ContractDocumentGenerationIntegrationTest {
 
     @Test
     void onlyAVerifiedWebReservationGetsItsContractGenerated() throws Exception {
-        requestDocument(webReservation(lot("G-03"))).andExpect(status().isUnprocessableContent())
+        requestDocument(webReservation(lot("G-03"), BUYER)).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("BUSINESS_RULE_VIOLATION"));
         requestDocument(UUID.randomUUID()).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
@@ -191,7 +200,11 @@ class ContractDocumentGenerationIntegrationTest {
 
     /** A web separation of 9 000 down whose voucher the back office approved. */
     private UUID verifiedWebReservation(Lot lot) throws Exception {
-        var transactionId = webReservation(lot);
+        return verifiedWebReservation(lot, BUYER);
+    }
+
+    private UUID verifiedWebReservation(Lot lot, long buyer) throws Exception {
+        var transactionId = webReservation(lot, buyer);
         var voucherId = UUID.randomUUID();
         var evidenceId = reservationCommandService.handle(new ReceiveVoucherEvidenceCommand(transactionId, voucherId,
                 Money.of(new BigDecimal("9000")), LocalDate.now().minusDays(1), "00123456", false,
@@ -202,9 +215,9 @@ class ContractDocumentGenerationIntegrationTest {
         return transactionId;
     }
 
-    private UUID webReservation(Lot lot) {
+    private UUID webReservation(Lot lot, long buyer) {
         var transactionId = UUID.randomUUID();
-        assertEquals("BLOCKED", lotAvailabilityFacade.blockLot(transactionId, lot.getId(), BUYER,
+        assertEquals("BLOCKED", lotAvailabilityFacade.blockLot(transactionId, lot.getId(), buyer,
                 new BigDecimal("9000"), "PEN", 12, new BigDecimal("12"), Instant.now()).result());
         return transactionId;
     }

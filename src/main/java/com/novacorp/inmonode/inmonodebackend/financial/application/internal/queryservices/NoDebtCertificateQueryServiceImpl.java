@@ -1,5 +1,6 @@
 package com.novacorp.inmonode.inmonodebackend.financial.application.internal.queryservices;
 
+import com.novacorp.inmonode.inmonodebackend.financial.application.internal.outboundservices.acl.ExternalBuyerProfileService;
 import com.novacorp.inmonode.inmonodebackend.financial.application.internal.outboundservices.acl.ExternalIamService;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.AccountStatement;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Contract;
@@ -36,19 +37,22 @@ public class NoDebtCertificateQueryServiceImpl implements NoDebtCertificateQuery
     private final ProjectRepository projectRepository;
     private final ContractRepository contractRepository;
     private final ExternalIamService externalIamService;
+    private final ExternalBuyerProfileService externalBuyerProfileService;
     private final PdfGenerator pdfGenerator;
     private final Clock clock;
 
     public NoDebtCertificateQueryServiceImpl(AccountStatementRepository accountStatementRepository,
                                              LotRepository lotRepository, ProjectRepository projectRepository,
                                              ContractRepository contractRepository,
-                                             ExternalIamService externalIamService, PdfGenerator pdfGenerator,
-                                             Clock clock) {
+                                             ExternalIamService externalIamService,
+                                             ExternalBuyerProfileService externalBuyerProfileService,
+                                             PdfGenerator pdfGenerator, Clock clock) {
         this.accountStatementRepository = accountStatementRepository;
         this.lotRepository = lotRepository;
         this.projectRepository = projectRepository;
         this.contractRepository = contractRepository;
         this.externalIamService = externalIamService;
+        this.externalBuyerProfileService = externalBuyerProfileService;
         this.pdfGenerator = pdfGenerator;
         this.clock = clock;
     }
@@ -75,7 +79,8 @@ public class NoDebtCertificateQueryServiceImpl implements NoDebtCertificateQuery
         var project = projectRepository.findById(lot.getProjectId()).orElseThrow();
         var coOwner = contractRepository.findById(statement.getContractId()).map(Contract::getCoOwner).orElse(null);
         var certificate = NoDebtCertificate.issue(statement, project.getName(), lot.getCode(),
-                externalIamService.emailOf(buyerId).orElse(null), coOwner, clock.instant());
+                externalIamService.emailOf(buyerId).orElse(null),
+                externalBuyerProfileService.identificationOf(buyerId).orElse(null), coOwner, clock.instant());
         return Result.success(pdfGenerator.generateReadOnly(TITLE, lines(certificate)));
     }
 
@@ -90,7 +95,11 @@ public class NoDebtCertificateQueryServiceImpl implements NoDebtCertificateQuery
                 + "Este documento le permite iniciar los trámites de escrituración notarial.");
         lines.add("");
         var user = "usuario N.° " + certificate.buyerId();
-        lines.add("Comprador: " + (certificate.buyerEmail() == null ? user
+        var account = certificate.buyerEmail() == null ? user : certificate.buyerEmail() + ", " + user;
+        // Named by the document and name the buyer registered (US-19, Scenario 3), like the contract.
+        var buyer = certificate.buyer();
+        lines.add("Comprador: " + (buyer != null ? buyer.describe() + " (" + account + ")"
+                : certificate.buyerEmail() == null ? user
                 : certificate.buyerEmail() + " (" + user + ")"));
         var coOwner = certificate.coOwner();
         if (coOwner != null) {

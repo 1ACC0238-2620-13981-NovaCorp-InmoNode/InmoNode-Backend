@@ -1,6 +1,8 @@
 package com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest;
 
 import com.jayway.jsonpath.JsonPath;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import com.novacorp.inmonode.inmonodebackend.S3TestcontainersConfiguration;
 import com.novacorp.inmonode.inmonodebackend.TestcontainersConfiguration;
 import com.novacorp.inmonode.inmonodebackend.financial.application.internal.outboundservices.signature.SignatureInvitation;
@@ -107,6 +109,9 @@ class ContractSignatureConcurrencyIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BuyerProfileRepository buyerProfileRepository;
 
     @Autowired
     private TokenService tokenService;
@@ -315,6 +320,7 @@ class ContractSignatureConcurrencyIntegrationTest {
 
     /** Quote, separation, voucher, approval and contract, as the buyer and the back office do it. */
     private long issue(long buyer, Lot lot) throws Exception {
+        BuyerProfiles.registerFor(buyerProfileRepository, buyer);
         var quotation = mockMvc.perform(post("/api/v1/lots/{lotId}/quotations", lot.getId())
                         .header(HttpHeaders.AUTHORIZATION, bearer(Role.BUYER, buyer))
                         .contentType(MediaType.APPLICATION_JSON)
