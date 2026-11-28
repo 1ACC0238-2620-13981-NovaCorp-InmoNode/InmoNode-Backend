@@ -1,6 +1,8 @@
 package com.novacorp.inmonode.inmonodebackend.financial.interfaces.rest;
 
 import com.jayway.jsonpath.JsonPath;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.commands.ReceiveVoucherEvidenceCommand;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.*;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.repositories.*;
@@ -45,12 +47,14 @@ class LocalPostgresFlowIntegrationTest {
     @Autowired ReservationCommandService reservations;
     @Autowired ReservationRepository reservationRepository;
     @Autowired LotRepository lots;
+    @Autowired BuyerProfileRepository buyerProfiles;
     @MockitoBean ObjectStorage storage;
     @MockitoSpyBean ReservationOperationCommandService operations;
     private final long buyerId = 91000L;
     private final String polygon = "[[[-76.7,-12.5],[-76.69,-12.5],[-76.69,-12.49],[-76.7,-12.49],[-76.7,-12.5]]]";
 
     @BeforeEach void storage() {
+        BuyerProfiles.registerFor(buyerProfiles, buyerId);
         when(storage.describe(anyString())).thenAnswer(call -> Optional.of(new ObjectStorage.StoredObject(3000,
                 call.<String>getArgument(0).endsWith(".pdf") ? "application/pdf" : "image/jpeg")));
         when(storage.presignDownload(anyString(), any())).thenReturn(new ObjectStorage.PresignedDownload(

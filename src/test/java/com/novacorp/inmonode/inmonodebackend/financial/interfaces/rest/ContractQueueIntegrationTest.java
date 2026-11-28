@@ -20,6 +20,8 @@ import com.novacorp.inmonode.inmonodebackend.iam.domain.model.aggregates.User;
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.valueobjects.Role;
 import com.novacorp.inmonode.inmonodebackend.iam.domain.model.valueobjects.UserStatus;
 import com.novacorp.inmonode.inmonodebackend.iam.domain.repositories.UserRepository;
+import com.novacorp.inmonode.inmonodebackend.quoting.BuyerProfiles;
+import com.novacorp.inmonode.inmonodebackend.quoting.domain.repositories.BuyerProfileRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -91,6 +93,25 @@ class ContractQueueIntegrationTest {
 
     @Autowired
     private FieldReservationConsolidationFacade fieldFacade;
+
+    @Autowired
+    private BuyerProfileRepository buyerProfileRepository;
+
+    /** A buyer of this class alone who registered their data before separating (US-19, Scenario 3). */
+    private static final long BUYER_WITH_DATA = 19_480L;
+
+    @Test
+    void theQueueNamesTheBuyerByTheDataTheyRegisteredBeforeSeparating() throws Exception {
+        BuyerProfiles.registerFor(buyerProfileRepository, BUYER_WITH_DATA);
+        var verified = verifiedWebReservation(lot("Q-09"), BUYER_WITH_DATA);
+        var withoutData = verifiedWebReservation(lot("Q-10"), buyer().getId());
+
+        var queue = queue();
+
+        assertEquals(Map.of("documentType", "DNI", "documentNumber", "45678912", "fullName", "Comprador de Prueba",
+                "phone", "987654321"), entry(queue, verified).get("buyer"));
+        assertNull(entry(queue, withoutData).get("buyer"), "a buyer who never registered their data");
+    }
 
     @Test
     void theQueueListsTheVerifiedWebReservationsUntilTheirContractIsIssued() throws Exception {

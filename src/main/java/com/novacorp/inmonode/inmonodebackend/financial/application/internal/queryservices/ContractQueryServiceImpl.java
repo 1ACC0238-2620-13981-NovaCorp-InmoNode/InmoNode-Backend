@@ -1,11 +1,13 @@
 package com.novacorp.inmonode.inmonodebackend.financial.application.internal.queryservices;
 
+import com.novacorp.inmonode.inmonodebackend.financial.application.internal.outboundservices.acl.ExternalBuyerProfileService;
 import com.novacorp.inmonode.inmonodebackend.financial.application.internal.outboundservices.acl.ExternalIamService;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Lot;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Project;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.aggregates.Reservation;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.queries.GetContractsToIssueQuery;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.queries.GetReservationContractQuery;
+import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.BuyerIdentification;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.ContractAvailability;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.ContractToIssue;
 import com.novacorp.inmonode.inmonodebackend.financial.domain.model.valueobjects.ReservationContract;
@@ -40,17 +42,20 @@ public class ContractQueryServiceImpl implements ContractQueryService {
     private final ProjectRepository projectRepository;
     private final ObjectStorage objectStorage;
     private final ExternalIamService externalIamService;
+    private final ExternalBuyerProfileService externalBuyerProfileService;
 
     public ContractQueryServiceImpl(ReservationRepository reservationRepository,
                                     ContractRepository contractRepository, LotRepository lotRepository,
                                     ProjectRepository projectRepository, ObjectStorage objectStorage,
-                                    ExternalIamService externalIamService) {
+                                    ExternalIamService externalIamService,
+                                    ExternalBuyerProfileService externalBuyerProfileService) {
         this.reservationRepository = reservationRepository;
         this.contractRepository = contractRepository;
         this.lotRepository = lotRepository;
         this.projectRepository = projectRepository;
         this.objectStorage = objectStorage;
         this.externalIamService = externalIamService;
+        this.externalBuyerProfileService = externalBuyerProfileService;
     }
 
     /** Lots, projects and buyers repeat across a page, so each one is read once. */
@@ -60,6 +65,7 @@ public class ContractQueryServiceImpl implements ContractQueryService {
         var lots = new HashMap<Long, Lot>();
         var projects = new HashMap<Long, Project>();
         var buyerEmails = new HashMap<Long, Optional<String>>();
+        var buyers = new HashMap<Long, Optional<BuyerIdentification>>();
         var items = page.items().stream()
                 .map(reservation -> {
                     var lot = lots.computeIfAbsent(reservation.getLotId(),
@@ -68,7 +74,9 @@ public class ContractQueryServiceImpl implements ContractQueryService {
                             projectId -> projectRepository.findById(projectId).orElseThrow());
                     var buyerEmail = buyerEmails.computeIfAbsent(reservation.getRequesterId(),
                             externalIamService::emailOf).orElse(null);
-                    return new ContractToIssue(reservation, lot, project, buyerEmail);
+                    var buyer = buyers.computeIfAbsent(reservation.getRequesterId(),
+                            externalBuyerProfileService::identificationOf).orElse(null);
+                    return new ContractToIssue(reservation, lot, project, buyerEmail, buyer);
                 })
                 .toList();
         return new PageResult<>(items, page.totalCount(), page.page(), page.limit());

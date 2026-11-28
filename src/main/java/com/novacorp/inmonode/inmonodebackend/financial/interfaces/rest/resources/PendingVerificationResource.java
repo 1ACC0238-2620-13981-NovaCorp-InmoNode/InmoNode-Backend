@@ -23,9 +23,13 @@ import java.util.UUID;
  * @param identityDocumentPending     a field reservation whose agent has not attached the photo of the buyer's
  *                                     identity document yet, "Documento de identidad pendiente" (US-59); always
  *                                     {@code false} for a web reservation
- * @param identityDocumentUrl          link to view that photo with a plain {@code GET}; {@code null} while it is
- *                                     pending and for a web reservation
+ * @param identityDocumentUrl          link to view that photo with a plain {@code GET}, or, for a web reservation,
+ *                                     the one the buyer registered before separating (US-19, Scenario 3);
+ *                                     {@code null} while it is pending and for a web buyer who never registered one
  * @param identityDocumentUrlExpiresAt the link is refused after this instant; read the queue again for a new one
+ * @param buyer                        the document, name and phone a web buyer registered with that photo (US-19,
+ *                                     Scenario 3), to compare them before approving; {@code null} for a field
+ *                                     reservation and for a web buyer who never registered them
  */
 public record PendingVerificationResource(Long evidenceId, UUID reference, String source, BigDecimal amount,
                                           String currency, LocalDate operationDate, String operationCode,
@@ -35,5 +39,6 @@ public record PendingVerificationResource(Long evidenceId, UUID reference, Strin
                                           String lotCode, BigDecimal discountAmount, String bonus,
                                           String negotiationNotes, String voucherFileUrl,
                                           Instant voucherFileUrlExpiresAt, boolean identityDocumentPending,
-                                          String identityDocumentUrl, Instant identityDocumentUrlExpiresAt) {
+                                          String identityDocumentUrl, Instant identityDocumentUrlExpiresAt,
+                                          BuyerIdentificationResource buyer) {
 }
